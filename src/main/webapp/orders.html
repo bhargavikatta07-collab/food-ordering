@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Orders - Food Ordering</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="nav"></header>
+<main>
+<h2>My orders</h2>
+<div id="msg" class="msg"></div>
+<div id="list"></div>
+</main>
+<script src="js/app.js"></script>
+<script>
+renderNav();
+function orderCard(o) {
+  const card = el('div', null, 'panel order');
+  const row = el('div', null, 'row');
+  row.appendChild(el('strong', 'Order #' + o.id));
+  row.appendChild(el('span', o.createdAt.substring(0, 16)));
+  card.appendChild(row);
+  const ul = el('ul');
+  o.items.forEach(l => ul.appendChild(el('li', l.name + ' x ' + l.quantity + ' (' + rupees(l.price) + ')')));
+  card.appendChild(ul);
+  card.appendChild(el('div', 'Deliver to: ' + o.address));
+  const sum = el('div'); sum.style.marginTop = '8px';
+  [['Subtotal', rupees(o.subtotal)], ['Delivery charge', o.deliveryFee > 0 ? rupees(o.deliveryFee) : 'FREE']].forEach(([a, b]) => {
+    const r = el('div', null, 'sumrow'); r.append(el('span', a), el('span', b)); sum.appendChild(r);
+  });
+  card.appendChild(sum);
+  const pay = el('div', null, 'row'); pay.style.marginTop = '6px';
+  pay.appendChild(el('span', 'Payment: ' + payLabel(o.paymentMethod)));
+  pay.appendChild(payBadge(o));
+  card.appendChild(pay);
+  const foot = el('div', null, 'row'); foot.style.marginTop = '8px';
+  foot.appendChild(el('strong', 'Total: ' + rupees(o.total)));
+  foot.appendChild(el('span', o.status, 'badge'));
+  card.appendChild(foot);
+  return card;
+}
+api('orders').then(list => {
+  const box = document.getElementById('list');
+  if (!list.length) box.appendChild(el('p', 'You have not placed any orders yet.'));
+  list.forEach(o => box.appendChild(orderCard(o)));
+}).catch(e => showMsg('msg', e.message, false));
+</script>
+</body>
+</html>

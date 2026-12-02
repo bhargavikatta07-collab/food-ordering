@@ -1,0 +1,7 @@
+db.url=jdbc:mysql://localhost:3306/food_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+db.user=root
+db.pass=YOUR_MYSQL_PASSWORD
+admin.email=admin@food.com
+admin.password=CHANGE_ME
+delivery.charge=40
+delivery.free.above=500

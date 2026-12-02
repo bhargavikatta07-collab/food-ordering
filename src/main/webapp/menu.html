@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu - Food Ordering</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="nav"></header>
+<main>
+<h2>Menu</h2>
+<div class="toolbar">
+  <input id="q" placeholder="Search dishes…">
+  <select id="cat"><option value="">All categories</option></select>
+</div>
+<div id="msg" class="msg"></div>
+<div id="menu" class="menu"></div>
+</main>
+<script src="js/app.js"></script>
+<script>
+renderNav();
+let categoriesLoaded = false;
+
+function ratingText(avg, count) {
+  return count ? starText(avg) + '  ' + avg.toFixed(1) + ' (' + count + (count === 1 ? ' review)' : ' reviews)') : 'No ratings yet';
+}
+
+/** Fills the reviews panel of one dish and updates its rating line. */
+async function loadReviews(dish, panel, rateLine) {
+  panel.replaceChildren(el('p', 'Loading…'));
+  let list;
+  try { list = await api('reviews?itemId=' + dish.id); }
+  catch (e) { panel.replaceChildren(el('p', e.message)); return; }
+  rateLine.textContent = ratingText(list.length ? list.reduce((s, r) => s + r.rating, 0) / list.length : 0, list.length);
+  panel.replaceChildren();
+  if (!list.length) panel.appendChild(el('p', 'No reviews yet. Be the first!'));
+  list.forEach(r => {
+    const rv = el('div', null, 'rv');
+    const head = el('div');
+    head.appendChild(el('span', r.userName, 'who'));
+    head.appendChild(document.createTextNode('  '));
+    head.appendChild(el('span', starText(r.rating), 'stars'));
+    head.appendChild(document.createTextNode('  ' + r.createdAt));
+    rv.appendChild(head);
+    if (r.comment) rv.appendChild(el('div', r.comment));
+    panel.appendChild(rv);
+  });
+  if (!currentUser()) { panel.appendChild(el('p', 'Log in to write a review.', 'hint')); return; }
+  const form = el('div', null, 'formrow');
+  form.appendChild(el('strong', 'Your review'));
+  const sel = el('select');
+  [5, 4, 3, 2, 1].forEach(n => { const o = el('option', starText(n) + '  (' + n + ')'); o.value = n; sel.appendChild(o); });
+  const text = el('textarea'); text.rows = 2; text.maxLength = 500; text.placeholder = 'Tell others what you thought (optional)';
+  const send = el('button', 'Submit review', 'small');
+  const note = el('div', null, 'msg');
+  send.onclick = async () => {
+    try {
+      await api('review', 'POST', { itemId: dish.id, rating: sel.value, comment: text.value.trim() });
+      await loadReviews(dish, panel, rateLine);
+    } catch (e) { note.textContent = e.message; note.className = 'msg err'; }
+  };
+  form.append(sel, text, send, note);
+  panel.appendChild(form);
+}
+
+async function loadMenu() {
+  const q = document.getElementById('q').value.trim();
+  const cat = document.getElementById('cat').value;
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (cat) params.set('category', cat);
+  try {
+    const items = await api('menu?' + params.toString());
+    if (!categoriesLoaded) {
+      const all = await api('menu');
+      const sel = document.getElementById('cat');
+      [...new Set(all.map(i => i.category))].sort().forEach(c => { const o = el('option', c); o.value = c; sel.appendChild(o); });
+      categoriesLoaded = true;
+    }
+    const box = document.getElementById('menu');
+    box.replaceChildren();
+    if (!items.length) box.appendChild(el('p', 'No dishes found.'));
+    items.forEach(i => {
+      const card = el('article', null, 'dish');
+
+      // Dish picture (falls back to a placeholder if missing or broken)
+      const img = document.createElement('img');
+      img.src = i.image || 'images/placeholder.jpg';
+      img.alt = i.name;
+      img.loading = 'lazy';
+      img.onerror = () => { img.onerror = null; img.src = 'images/placeholder.jpg'; };
+      card.appendChild(img);
+
+      card.appendChild(el('h3', i.name));
+      card.appendChild(el('span', i.category, 'cat'));
+      const rate = el('div', ratingText(i.avgRating, i.reviewCount), 'rating');
+      card.appendChild(rate);
+      card.appendChild(el('p', i.description));
+      card.appendChild(el('span', rupees(i.price), 'price'));
+
+      const panel = el('div', null, 'reviews');
+      panel.hidden = true;
+      const actions = el('div', null, 'actions');
+      const b = el('button', 'Add to cart', 'primary');
+      b.onclick = async () => {
+        try {
+          const cart = await api('cart/add', 'POST', { itemId: i.id });
+          updateCartCount(cart);                 // DOM update, no page reload
+          showMsg('msg', i.name + ' added to cart.', true);
+        } catch (e) { showMsg('msg', e.message, false); }
+      };
+      const rb = el('button', 'Reviews', 'small');
+      rb.onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden) loadReviews(i, panel, rate); };
+      actions.append(b, rb);
+      card.append(actions, panel);
+      box.appendChild(card);
+    });
+  } catch (e) { showMsg('msg', e.message, false); }
+}
+document.getElementById('q').addEventListener('input', loadMenu);
+document.getElementById('cat').addEventListener('change', loadMenu);
+loadMenu();
+</script>
+</body>
+</html>

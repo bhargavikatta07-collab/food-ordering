@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reset password - Food Ordering</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="nav"></header>
+<main>
+<div class="card auth">
+  <h2>Choose a new password</h2>
+  <label for="password">New password (min 6 characters)</label><input id="password" type="password" autocomplete="new-password">
+  <label for="confirm">Confirm password</label><input id="confirm" type="password" autocomplete="new-password">
+  <button class="primary" id="go">Change password</button>
+  <div id="msg" class="msg"></div>
+  <p><a href="login.html">Back to login</a></p>
+</div>
+</main>
+<script src="js/app.js"></script>
+<script>
+renderNav();
+addPasswordToggle('password');
+addPasswordToggle('confirm');
+const token = new URLSearchParams(location.search).get('token') || '';
+if (!token) showMsg('msg', 'This reset link is incomplete. Request a new one from the Forgot password page.', false);
+document.getElementById('go').onclick = async () => {
+  const password = document.getElementById('password').value;
+  if (password.length < 6) { showMsg('msg', 'Password needs at least 6 characters.', false); return; }
+  if (password !== document.getElementById('confirm').value) { showMsg('msg', 'The two passwords do not match.', false); return; }
+  try {
+    const r = await api('password/reset', 'POST', { token, password });
+    showMsg('msg', r.message + ' Redirecting…', true);
+    setTimeout(() => location.href = 'login.html', 1500);
+  } catch (e) { showMsg('msg', e.message, false); }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cart - Food Ordering</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="nav"></header>
+<main>
+<h2>Your cart</h2>
+<div id="msg" class="msg"></div>
+<div class="tablewrap"><table>
+  <thead><tr><th>Dish</th><th>Price</th><th>Quantity</th><th>Subtotal</th><th></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+<div class="total">Subtotal: <span id="total">Rs. 0.00</span></div>
+<div id="delivery" class="hint" style="text-align:right;margin:-8px 0 14px"></div>
+<a href="checkout.html"><button class="primary" id="checkout">Proceed to checkout</button></a>
+<a href="menu.html"><button class="small">Add more dishes</button></a>
+</main>
+<script src="js/app.js"></script>
+<script>
+renderNav();
+function draw(items) {
+  const rows = document.getElementById('rows');
+  rows.replaceChildren();
+  let total = 0;
+  items.forEach(i => {
+    const sub = i.price * i.quantity; total += sub;
+    const tr = el('tr');
+    tr.appendChild(el('td', i.name));
+    tr.appendChild(el('td', rupees(i.price)));
+    const qtyTd = el('td');
+    const minus = el('button', '-', 'small'), plus = el('button', '+', 'small');
+    const qty = el('span', i.quantity); qty.style.margin = '0 10px';
+    minus.onclick = () => change(i.menuItemId, i.quantity - 1);
+    plus.onclick = () => change(i.menuItemId, i.quantity + 1);
+    qtyTd.append(minus, qty, plus);
+    tr.appendChild(qtyTd);
+    tr.appendChild(el('td', rupees(sub)));
+    const rm = el('button', 'Remove', 'small');
+    rm.onclick = async () => { try { draw(await api('cart/remove', 'POST', { itemId: i.menuItemId })); } catch (e) { showMsg('msg', e.message, false); } };
+    const td = el('td'); td.appendChild(rm); tr.appendChild(td);
+    rows.appendChild(tr);
+  });
+  if (!items.length) { const tr = el('tr'); const td = el('td', 'Your cart is empty.'); td.colSpan = 5; tr.appendChild(td); rows.appendChild(tr); }
+  document.getElementById('total').textContent = rupees(total);   // updated instantly
+  document.getElementById('checkout').disabled = !items.length;
+  updateCartCount(items);
+  api('order/quote').then(q => {
+    const d = document.getElementById('delivery');
+    if (!items.length) { d.textContent = ''; return; }
+    d.textContent = q.deliveryFee > 0
+      ? 'Delivery charge ' + rupees(q.deliveryFee) + '. Add ' + rupees(q.freeAbove - q.subtotal) + ' more for free delivery.'
+      : 'You get free delivery on this order.';
+  }).catch(() => {});
+}
+async function change(id, qty) {
+  try { draw(await api('cart/update', 'POST', { itemId: id, qty })); }
+  catch (e) { showMsg('msg', e.message, false); }
+}
+api('cart').then(draw).catch(e => showMsg('msg', e.message, false));
+</script>
+</body>
+</html>

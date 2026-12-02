@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout - Food Ordering</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="nav"></header>
+<main>
+<h2>Checkout</h2>
+<div class="card">
+  <h3>Order summary</h3>
+  <ul id="summary"></ul>
+  <div class="sumrow"><span>Subtotal</span><span id="subtotal">Rs. 0.00</span></div>
+  <div class="sumrow"><span>Delivery charge</span><span id="fee">Rs. 0.00</span></div>
+  <div class="sumrow big"><span>Total</span><span id="total">Rs. 0.00</span></div>
+  <div id="freeNote" class="hint"></div>
+
+  <label for="address">Delivery address</label>
+  <textarea id="address" rows="3" placeholder="House no, street, area, city, PIN"></textarea>
+
+  <h3>Payment method</h3>
+  <div class="payopt"><input type="radio" name="pay" id="pCOD" value="COD" checked><label for="pCOD">Cash on Delivery</label></div>
+  <div class="payopt"><input type="radio" name="pay" id="pUPI" value="UPI"><label for="pUPI">UPI</label></div>
+  <div id="upiBox" hidden>
+    <label for="upi">UPI ID</label><input id="upi" placeholder="name@upi" autocomplete="off">
+  </div>
+  <div class="payopt"><input type="radio" name="pay" id="pCARD" value="CARD"><label for="pCARD">Credit / Debit card</label></div>
+  <div id="demoNote" class="note" hidden>Demo payment: no real money is charged and no card or UPI details are stored. The order is simply marked as paid.</div>
+
+  <button class="primary" id="place">Place order</button>
+  <div id="msg" class="msg"></div>
+</div>
+</main>
+<script src="js/app.js"></script>
+<script>
+renderNav();
+const payment = () => document.querySelector('input[name=pay]:checked').value;
+document.querySelectorAll('input[name=pay]').forEach(r => r.onchange = () => {
+  document.getElementById('upiBox').hidden = payment() !== 'UPI';
+  document.getElementById('demoNote').hidden = payment() === 'COD';
+});
+
+Promise.all([api('cart'), api('order/quote')]).then(([items, q]) => {
+  const ul = document.getElementById('summary');
+  items.forEach(i => ul.appendChild(el('li', i.name + ' x ' + i.quantity + ' = ' + rupees(i.price * i.quantity))));
+  document.getElementById('subtotal').textContent = rupees(q.subtotal);
+  document.getElementById('fee').textContent = q.deliveryFee > 0 ? rupees(q.deliveryFee) : 'FREE';
+  document.getElementById('total').textContent = rupees(q.total);
+  document.getElementById('freeNote').textContent = q.deliveryFee > 0
+    ? 'Free delivery on orders of ' + rupees(q.freeAbove) + ' or more.' : '';
+  if (!items.length) { showMsg('msg', 'Your cart is empty.', false); document.getElementById('place').disabled = true; }
+}).catch(e => showMsg('msg', e.message, false));
+
+document.getElementById('place').onclick = async () => {
+  const address = document.getElementById('address').value.trim();
+  const upi = document.getElementById('upi').value.trim();
+  if (address.length < 8) { showMsg('msg', 'Please enter a complete delivery address.', false); return; }
+  if (payment() === 'UPI' && !/^[\w.\-]{2,}@[A-Za-z]{2,}$/.test(upi)) { showMsg('msg', 'Enter a valid UPI ID, for example name@upi.', false); return; }
+  try {
+    const r = await api('order/place', 'POST', { address, payment: payment(), upi });
+    showMsg('msg', 'Order #' + r.orderId + ' placed. Redirecting…', true);
+    setTimeout(() => location.href = 'orders.html', 1200);
+  } catch (e) { showMsg('msg', e.message, false); }
+};
+</script>
+</body>
+</html>

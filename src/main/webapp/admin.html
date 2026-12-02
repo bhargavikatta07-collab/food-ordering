@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - Food Ordering</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="nav"></header>
+<main>
+<h2>Admin</h2>
+<div class="tabs">
+  <button id="tabOrders" class="active">Orders</button>
+  <button id="tabMenu">Menu</button>
+</div>
+<div id="msg" class="msg"></div>
+
+<section id="ordersView"><div id="list"></div></section>
+
+<section id="menuView" hidden>
+  <div class="card">
+    <h3 id="formTitle">Add a dish</h3>
+    <div class="formgrid">
+      <div><label for="mName">Name</label><input id="mName" maxlength="100"></div>
+      <div><label for="mCat">Category</label><input id="mCat" maxlength="40" list="catList" placeholder="e.g. Biryani"><datalist id="catList"></datalist></div>
+      <div><label for="mPrice">Price (Rs.)</label><input id="mPrice" type="number" min="1" step="0.01"></div>
+      <div><label for="mImage">Image file</label><input id="mImage" placeholder="images/dish-name.jpg"></div>
+      <div class="full"><label for="mDesc">Description</label><input id="mDesc" maxlength="255"></div>
+    </div>
+    <div class="checkrow"><input type="checkbox" id="mAvail" checked><label for="mAvail">Available to customers</label></div>
+    <p class="hint">Put the picture in the project's <b>src/main/webapp/images</b> folder first, then type its path here.</p>
+    <button class="primary" id="mSave">Save dish</button>
+    <button class="small" id="mCancel" hidden>Cancel editing</button>
+  </div>
+  <h3>All dishes</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Dish</th><th>Category</th><th>Price</th><th>Rating</th><th>Status</th><th></th></tr></thead>
+    <tbody id="mRows"></tbody>
+  </table></div>
+</section>
+</main>
+<script src="js/app.js"></script>
+<script>
+renderNav();
+const STATUSES = ['Placed', 'Preparing', 'Out for Delivery', 'Delivered'];
+const $ = id => document.getElementById(id);
+
+/* ---------- tabs ---------- */
+function showTab(name) {
+  $('ordersView').hidden = name !== 'orders';
+  $('menuView').hidden = name !== 'menu';
+  $('tabOrders').classList.toggle('active', name === 'orders');
+  $('tabMenu').classList.toggle('active', name === 'menu');
+  $('msg').textContent = '';
+  if (name === 'menu') loadDishes();
+}
+$('tabOrders').onclick = () => showTab('orders');
+$('tabMenu').onclick = () => showTab('menu');
+
+/* ---------- orders ---------- */
+function orderCard(o) {
+  const card = el('div', null, 'panel order');
+  const row = el('div', null, 'row');
+  row.appendChild(el('strong', 'Order #' + o.id + ' - ' + o.customerName));
+  row.appendChild(el('span', o.createdAt.substring(0, 16)));
+  card.appendChild(row);
+  const ul = el('ul');
+  o.items.forEach(l => ul.appendChild(el('li', l.name + ' x ' + l.quantity)));
+  card.appendChild(ul);
+  card.appendChild(el('div', 'Deliver to: ' + o.address));
+  const pay = el('div', null, 'row'); pay.style.marginTop = '6px';
+  pay.appendChild(el('span', 'Payment: ' + payLabel(o.paymentMethod) + '  |  Delivery charge: ' + (o.deliveryFee > 0 ? rupees(o.deliveryFee) : 'FREE')));
+  const pb = payBadge(o); pay.appendChild(pb);
+  card.appendChild(pay);
+  const foot = el('div', null, 'row'); foot.style.marginTop = '8px';
+  foot.appendChild(el('strong', 'Total: ' + rupees(o.total)));
+  const sel = el('select'); sel.style.width = 'auto';
+  STATUSES.forEach(s => { const op = el('option', s); op.value = s; if (s === o.status) op.selected = true; sel.appendChild(op); });
+  sel.onchange = async () => {
+    try {
+      await api('admin/order/status', 'POST', { id: o.id, status: sel.value });
+      if (sel.value === 'Delivered' && o.paymentMethod === 'COD') { pb.textContent = 'Paid'; pb.className = 'badge'; }
+      showMsg('msg', 'Order #' + o.id + ' is now ' + sel.value + '.', true);
+    } catch (e) { showMsg('msg', e.message, false); }
+  };
+  foot.appendChild(sel);
+  card.appendChild(foot);
+  return card;
+}
+api('admin/orders').then(list => {
+  const box = $('list');
+  if (!list.length) box.appendChild(el('p', 'No orders yet.'));
+  list.forEach(o => box.appendChild(orderCard(o)));
+}).catch(e => {
+  if (e.message.includes('Administrator')) { location.href = 'menu.html'; return; }
+  showMsg('msg', e.message, false);
+});
+
+/* ---------- menu management ---------- */
+let editingId = 0;
+function resetForm() {
+  editingId = 0;
+  ['mName', 'mCat', 'mPrice', 'mImage', 'mDesc'].forEach(id => $(id).value = '');
+  $('mAvail').checked = true;
+  $('formTitle').textContent = 'Add a dish';
+  $('mSave').textContent = 'Save dish';
+  $('mCancel').hidden = true;
+}
+function editDish(d) {
+  editingId = d.id;
+  $('mName').value = d.name; $('mCat').value = d.category; $('mPrice').value = d.price;
+  $('mImage').value = d.image || ''; $('mDesc').value = d.description || ''; $('mAvail').checked = d.available;
+  $('formTitle').textContent = 'Edit dish #' + d.id;
+  $('mSave').textContent = 'Update dish';
+  $('mCancel').hidden = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+async function loadDishes() {
+  try {
+    const list = await api('admin/menu');
+    const rows = $('mRows');
+    rows.replaceChildren();
+    const cats = new Set();
+    list.forEach(d => {
+      cats.add(d.category);
+      const tr = el('tr'); if (!d.available) tr.className = 'dim';
+      tr.appendChild(el('td', d.name));
+      tr.appendChild(el('td', d.category));
+      tr.appendChild(el('td', rupees(d.price)));
+      tr.appendChild(el('td', d.reviewCount ? d.avgRating.toFixed(1) + ' (' + d.reviewCount + ')' : '-'));
+      tr.appendChild(el('td', d.available ? 'Visible' : 'Hidden'));
+      const td = el('td');
+      const edit = el('button', 'Edit', 'small'); edit.onclick = () => editDish(d);
+      const tog = el('button', d.available ? 'Hide' : 'Show', 'small'); tog.style.marginLeft = '6px';
+      tog.onclick = async () => {
+        try { await api('admin/menu/toggle', 'POST', { id: d.id, available: !d.available }); loadDishes(); }
+        catch (e) { showMsg('msg', e.message, false); }
+      };
+      td.append(edit, tog); tr.appendChild(td);
+      rows.appendChild(tr);
+    });
+    $('catList').replaceChildren();
+    [...cats].sort().forEach(c => { const o = el('option'); o.value = c; $('catList').appendChild(o); });
+  } catch (e) { showMsg('msg', e.message, false); }
+}
+$('mCancel').onclick = resetForm;
+$('mSave').onclick = async () => {
+  const name = $('mName').value.trim(), category = $('mCat').value.trim(), price = $('mPrice').value;
+  if (name.length < 2) { showMsg('msg', 'Enter the dish name.', false); return; }
+  if (!category) { showMsg('msg', 'Enter a category.', false); return; }
+  if (!(parseFloat(price) > 0)) { showMsg('msg', 'Enter a valid price.', false); return; }
+  try {
+    await api('admin/menu/save', 'POST', {
+      id: editingId, name, category, price, description: $('mDesc').value.trim(),
+      image: $('mImage').value.trim(), available: $('mAvail').checked
+    });
+    showMsg('msg', 'Dish saved.', true);
+    resetForm();
+    loadDishes();
+  } catch (e) { showMsg('msg', e.message, false); }
+};
+</script>
+</body>
+</html>

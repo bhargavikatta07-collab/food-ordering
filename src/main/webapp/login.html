@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login - Food Ordering</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="nav"></header>
+<main>
+<div class="card auth">
+  <h2>Login</h2>
+  <label for="email">Email</label><input id="email" type="email" autocomplete="username">
+  <label for="password">Password</label><input id="password" type="password" autocomplete="current-password">
+  <button class="primary" id="go">Login</button>
+  <div id="msg" class="msg"></div>
+  <p><a href="forgot.html">Forgot password?</a></p>
+  <p>New here? <a href="register.html">Create an account</a></p>
+</div>
+</main>
+<script src="js/app.js"></script>
+<script>
+renderNav();
+addPasswordToggle('password');
+document.getElementById('go').onclick = async () => {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  if (!email || !password) { showMsg('msg', 'Enter your email and password.', false); return; }
+  try {
+    const u = await api('login', 'POST', { email, password });
+    sessionStorage.setItem('user', JSON.stringify(u));
+    location.href = u.role === 'ADMIN' ? 'admin.html' : 'menu.html';
+  } catch (e) { showMsg('msg', e.message, false); }
+};
+document.getElementById('password').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('go').click(); });
+</script>
+</body>
+</html>
