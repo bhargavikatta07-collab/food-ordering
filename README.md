@@ -60,3 +60,11 @@ src/main/webapp/                    login, register, menu, cart, checkout, order
 Passwords are hashed with BCrypt, every SQL statement uses PreparedStatement, the session id is
 renewed at login, admin URLs are role-checked on the server, and the pages build content with
 `textContent` so user text is never run as HTML. For a public deployment also enable HTTPS.
+
+## Team Roles and Responsibilities
+
+| Name | Role | Responsibility |
+|---|---|---|
+| Tejaswini Jetti | Frontend Developer | Builds the customer and admin pages using HTML, CSS and JavaScript, adds input checks and error messages, and makes the pages work on mobile and desktop |
+| Vijaya Undru | Backend Developer | Develops the Java Servlets and DAO classes, manages the MySQL database, and handles login, security, cart, orders and reviews |
+| Bhargavi Katta | Testing and Deployment | Sets up the application, writes and runs test cases, reports bugs and verifies fixes, deploys the application and maintains the setup instructions |
